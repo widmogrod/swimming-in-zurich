@@ -171,8 +171,16 @@ final class BehaviourTests: XCTestCase {
     // height. Under `Lab.FavouriteMove.hold` (the default) the heart appears in place and the
     // order waits — it is applied when the reader comes back to the top of the list, which is
     // where the front of a tier is.
+    //
+    // TWO ROWS, AND WAITED FOR. Everything below reads the first and the second row only. This
+    // used to demand three and count them the instant the first one existed, which made the
+    // test a statement about the calendar: a `List` is lazy, a row is as tall as its sessions,
+    // and how many fit depends on which pools lead the day. It passed while a one-session
+    // Freibad led the list and went red (2026-12-07) once the season had taken it away and the
+    // first three rows were 1-, 2- and 3-session indoor pools — two fit, the third did not.
     let rows = all("poolRow")
-    XCTAssertGreaterThan(rows.count, 2, "not enough rows on screen to hold one in place")
+    XCTAssertTrue(
+      waitFor { rows.count >= 2 }, "not enough rows on screen to hold one in place")
     let second = rows.element(boundBy: 1)
     let name = second.label
     second.swipeRight()
