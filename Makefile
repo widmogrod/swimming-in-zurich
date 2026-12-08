@@ -192,6 +192,11 @@ IOS_STORE_URL ?=
 # here, and it reproduces locally the moment you `simctl uninstall` first. Every local green
 # before this was an accident of the app already being installed from a previous run.
 #
+# BOOTED TWICE, once on each side of the build. The simulator that was up before a
+# ten-minute `build-for-testing` is not always up after it: on the hosted runner it was gone
+# (`simctl install booted` -> "No devices are booted", 2026-12-07) with the first boot's
+# "Device already booted" a screen above. Both pairs are `-` for the same reason the first is.
+#
 # The path comes from `-showBuildSettings` rather than a hardcoded DerivedData guess, because
 # that directory is hashed per checkout location and differs between this machine and a runner.
 ios-sim-world:  ## Boot, build, install and permit the simulator, for the behaviour tests
@@ -199,6 +204,8 @@ ios-sim-world:  ## Boot, build, install and permit the simulator, for the behavi
 	-xcrun simctl bootstatus "$(IOS_SIM)"
 	cd apps/ios && xcodebuild -project App/SwimZH.xcodeproj -scheme SwimZH \
 		-destination '$(IOS_DESTINATION)' build-for-testing
+	-xcrun simctl boot "$(IOS_SIM)"
+	-xcrun simctl bootstatus "$(IOS_SIM)"
 	xcrun simctl install booted "$$(cd apps/ios && xcodebuild -project App/SwimZH.xcodeproj \
 		-scheme SwimZH -destination '$(IOS_DESTINATION)' -showBuildSettings 2>/dev/null \
 		| awk -F' = ' '/ TARGET_BUILD_DIR =/{d=$$2} / FULL_PRODUCT_NAME =/{n=$$2} \

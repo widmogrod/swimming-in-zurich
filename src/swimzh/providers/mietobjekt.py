@@ -219,7 +219,8 @@ def parse_mietobjekte(page_html: str) -> Result[MietobjektTable, ProviderError]:
         # rather than skipped as if the page carried no table at all.
         if _MIETOBJEKT_HEADER not in columns.group(1):
             continue
-        headers, decoded = _headers(columns.group(1)), _cells(rows.group(1))
+        headers = _headers(columns.group(1))
+        decoded = _cells(columns.group(1), rows.group(1))
         if headers is None or decoded is None:
             return Err(
                 ParseError(

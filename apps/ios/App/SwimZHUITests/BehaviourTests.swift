@@ -43,6 +43,12 @@ final class BehaviourTests: XCTestCase {
     // racing it, or every test here fails on a fast machine for the wrong reason.
     XCTAssertTrue(
       find("poolRow").waitForExistence(timeout: 30), "the list never showed a pool row")
+    // ONE ROW EXISTING IS NOT THE LIST BEING THERE. A `List` puts its rows into the hierarchy
+    // one by one, and on a slow runner a test that counted them straight away counted ONE —
+    // "one row cannot be narrowed", "not enough rows on screen" (both red on 2026-12-07, each
+    // on a run where the other was green). So the start line is the second row, not the first.
+    // Not an assertion: a test that needs rows still says so itself, in its own words.
+    _ = waitFor({ all("poolRow").count >= 2 }, seconds: 10)
   }
 
   /// The defaults key `LocationSource` persists the reader's choice under. Spelled out here
@@ -171,8 +177,14 @@ final class BehaviourTests: XCTestCase {
     // height. Under `Lab.FavouriteMove.hold` (the default) the heart appears in place and the
     // order waits — it is applied when the reader comes back to the top of the list, which is
     // where the front of a tier is.
+    //
+    // TWO ROWS, NOT THREE. Everything below reads the first and the second row only, and how
+    // many rows FIT is a statement about the calendar, not about favourites: a `List` is lazy
+    // and a row is as tall as its sessions, so the count follows whichever pools lead the day.
+    // Three fit while a one-session Freibad led the list; once the season had taken it away
+    // (red on 2026-12-07) the leaders were 1-, 2- and 3-session indoor pools, and two fit.
     let rows = all("poolRow")
-    XCTAssertGreaterThan(rows.count, 2, "not enough rows on screen to hold one in place")
+    XCTAssertGreaterThanOrEqual(rows.count, 2, "not enough rows on screen to hold one in place")
     let second = rows.element(boundBy: 1)
     let name = second.label
     second.swipeRight()

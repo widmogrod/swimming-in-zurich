@@ -54,6 +54,7 @@ from swimzh.domain.schedule import (
     Weather,
     Weekday,
 )
+from swimzh.providers.datatable import row_cells
 
 _SOURCE = "schedule_scraper"
 
@@ -557,7 +558,8 @@ def _nearest_heading(preceding_html: str) -> str:
 #: guess table boundaries from source adjacency; the element is the real boundary.
 _DATATABLE_RE = re.compile(r"<stzh-datatable\b", re.IGNORECASE)
 _COLUMNS_ATTR_RE = re.compile(r'columns="(\[\{[^"]*)"')
-_ROWS_ATTR_RE = re.compile(r'rows="(\[\[[^"]*)"')
+#: A row is `[` (positional) or `{` (keyed by column, since 2026-12) — `providers/datatable.py`.
+_ROWS_ATTR_RE = re.compile(r'rows="(\[[\[{][^"]*)"')
 #: Opening or closing `<stzh-section>`. Sections are the page's structural unit and they NEST.
 _SECTION_TOKEN_RE = re.compile(r"</?stzh-section\b", re.IGNORECASE)
 
@@ -594,14 +596,8 @@ def _headers(parsed: object) -> tuple[str, ...]:
     return tuple(str(c.get("text", "")) if isinstance(c, dict) else "" for c in parsed)
 
 
-def _cells(parsed: object) -> tuple[tuple[str, ...], ...]:
-    if not isinstance(parsed, list):
-        return ()
-    return tuple(
-        tuple(str(c.get("value", "")) if isinstance(c, dict) else "" for c in row)
-        for row in parsed
-        if isinstance(row, list)
-    )
+def _cells(columns: object, rows: object) -> tuple[tuple[str, ...], ...]:
+    return tuple(tuple(row) for row in row_cells(columns, rows))
 
 
 def _heading_bound(page_html: str, pos: int) -> int | None:
@@ -638,8 +634,9 @@ def _data_tables(page_html: str) -> list[_DataTable]:
     tables: list[_DataTable] = []
     for start, region_end in pairwise(boundaries):
         region = page_html[start:region_end]
-        columns = _headers(_attr_json(region, _COLUMNS_ATTR_RE))
-        rows = _cells(_attr_json(region, _ROWS_ATTR_RE))
+        columns_json = _attr_json(region, _COLUMNS_ATTR_RE)
+        columns = _headers(columns_json)
+        rows = _cells(columns_json, _attr_json(region, _ROWS_ATTR_RE))
         if not columns or not rows:
             continue
         tables.append(_DataTable(columns, rows, _heading_bound(page_html, start) or region_end))

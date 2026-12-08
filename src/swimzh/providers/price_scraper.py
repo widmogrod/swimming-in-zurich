@@ -18,7 +18,7 @@ Row selection is **section-anchored**, not positional: three rows in that elemen
 `Einzeleintritt` (general, school, and the sauna's Fr. 12.– surcharge), so "the first match" is
 correct only by accident of row order. A grouping row — one whose price cells are all blank —
 opens a section; a row's section is the last grouping row above it, or `None` for the leading rows.
-Same embedded-JSON-table format as the pool pages.
+Same embedded-JSON-table format as the pool pages (both row shapes: `providers/datatable.py`).
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from swimzh.core.errors import ParseError, ProviderError
 from swimzh.core.http import HttpClient
 from swimzh.core.result import Err, Ok, Result
 from swimzh.domain.pricing import PriceCategory, PriceEntry, PriceTable
+from swimzh.providers.datatable import row_cells
 
 _SOURCE = "price_scraper"
 
@@ -145,13 +146,18 @@ def _money(cell: str) -> Decimal | None:
     return Decimal(f"{match.group(1)}.{cents}")
 
 
-def _cells(attr_value: str) -> list[list[str]] | None:
-    """Decode one escaped `rows="…"` attribute into rows of plain cell text."""
+def _cells(columns_attr: str, rows_attr: str) -> list[list[str]] | None:
+    """Decode one escaped `rows="…"` attribute into rows of plain cell text, in column order.
+
+    Takes the `columns="…"` attribute too: since 2026-12 a row is an object keyed by column
+    `key`, so only the columns say which value sits at which index (`providers/datatable.py`).
+    """
     try:
-        payload = json.loads(html.unescape(attr_value))
+        columns = json.loads(html.unescape(columns_attr))
+        rows = json.loads(html.unescape(rows_attr))
     except json.JSONDecodeError:
         return None
-    return [[_text(str(cell.get("value", ""))) for cell in row] for row in payload]
+    return [[_text(cell) for cell in row] for row in row_cells(columns, rows)]
 
 
 def _headers(attr_value: str) -> list[str] | None:
@@ -214,7 +220,8 @@ def _tariff_table(page_html: str) -> _Tariffed | None:
         columns, rows = _COLUMNS_ATTR.search(chunk), _ROWS_ATTR.search(chunk)
         if columns is None or rows is None:
             continue
-        headers, decoded = _headers(columns.group(1)), _cells(rows.group(1))
+        headers = _headers(columns.group(1))
+        decoded = _cells(columns.group(1), rows.group(1))
         if headers is None or decoded is None or len(headers) < 4:
             continue
         sectioned = _sectioned(decoded)
